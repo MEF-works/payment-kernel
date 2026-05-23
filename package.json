@@ -1,0 +1,17 @@
+{
+  "name": "sovereign-kernel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sovereign Payment Kernel — multi-rail payment orchestration",
+  "scripts": {
+    "router:build": "npm run build --prefix router",
+    "router:start": "npm run start --prefix router",
+    "router:dev": "npm run dev --prefix router",
+    "p2p:build": "npm run build --prefix adapters/p2p-oracle",
+    "btcpay:build": "npm run build --prefix adapters/btcpay",
+    "lightning:build": "npm run build --prefix adapters/lightning",
+    "installer:build": "npm run build --prefix create-sovereign-kernel",
+    "installer:dev": "npm run dev --prefix create-sovereign-kernel",
+    "p2p:start": "npm run start --prefix adapters/p2p-oracle"
+  }
+}

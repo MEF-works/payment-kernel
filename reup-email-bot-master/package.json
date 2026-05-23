@@ -1,0 +1,18 @@
+{
+  "name": "reup-email-bot",
+  "version": "1.0.0",
+  "description": "Optional, replaceable sidecar service: deterministic email parser that confirms non-custodial P2P payments by calling backend webhook APIs.",
+  "private": true,
+  "main": "run.js",
+  "scripts": {
+    "start": "node run.js",
+    "run": "node run.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.4",
+    "imapflow": "^1.0.156"
+  }
+}

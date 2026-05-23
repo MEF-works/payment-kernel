@@ -1,0 +1,109 @@
+services:
+  rail-router:
+    build: ./router
+    container_name: rail-router
+    environment:
+      PORT: 3000
+      STATE_DB_PATH: /data/payments.db
+      KERNEL_PRIVATE_KEY: ${KERNEL_PRIVATE_KEY}
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      ADAPTER_BITCOIN_URL: http://btcpay-adapter:3002
+      ADAPTER_LIGHTNING_URL: http://lightning-adapter:3003
+      ADAPTER_P2P_URL: http://p2p-oracle:3001
+    volumes:
+      - rail-router-data:/data
+    restart: unless-stopped
+
+  kernel-api:
+    build: ./kernel-api
+    container_name: kernel-api
+    ports:
+      - "3010:3010"
+    environment:
+      ROUTER_URL: http://rail-router:3000
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      KERNEL_DOMAIN: ${KERNEL_DOMAIN:-http://localhost:3010}
+      API_KEY: ${API_KEY:-}
+      PORT: 3010
+      CONFIG_PATH: /app/sovereign.config.js
+    volumes:
+      - ./sovereign.config.js:/app/sovereign.config.js:ro
+    depends_on:
+      - rail-router
+    restart: unless-stopped
+
+  btcpay-adapter:
+    build: ./adapters/btcpay
+    container_name: btcpay-adapter
+    environment:
+      BTCPAY_URL: ${BTCPAY_URL}
+      BTCPAY_STORE_ID: ${BTCPAY_STORE_ID}
+      BTCPAY_API_KEY: ${BTCPAY_API_KEY}
+      BTCPAY_WEBHOOK_SECRET: ${BTCPAY_WEBHOOK_SECRET}
+      ROUTER_URL: http://rail-router:3000
+      PORT: 3002
+      DB_PATH: /data/btcpay.db
+    volumes:
+      - btcpay-adapter-data:/data
+    depends_on:
+      - rail-router
+    restart: unless-stopped
+
+  lightning-adapter:
+    build: ./adapters/lightning
+    container_name: lightning-adapter
+    environment:
+      LND_REST_URL: ${LND_REST_URL}
+      LND_MACAROON_HEX: ${LND_MACAROON_HEX}
+      LND_TLS_CERT_PATH: /certs/tls.cert
+      SATS_PER_USD: ${SATS_PER_USD:-1500}
+      ROUTER_URL: http://rail-router:3000
+      PORT: 3003
+      DB_PATH: /data/lightning.db
+    volumes:
+      - lightning-adapter-data:/data
+      - ${LND_CERT_DIR:-./certs}:/certs:ro
+    depends_on:
+      - rail-router
+    restart: unless-stopped
+
+  p2p-oracle:
+    build: ./adapters/p2p-oracle
+    container_name: p2p-oracle
+    environment:
+      ROUTER_URL: http://rail-router:3000
+      CASHAPP_HANDLE: ${CASHAPP_HANDLE:-}
+      VENMO_HANDLE: ${VENMO_HANDLE:-}
+      ZELLE_EMAIL: ${ZELLE_EMAIL:-}
+      CONFIRM_SECRET: ${CONFIRM_SECRET}
+      PORT: 3001
+      DB_PATH: /data/p2p-oracle.db
+    volumes:
+      - p2p-oracle-data:/data
+    depends_on:
+      - rail-router
+    restart: unless-stopped
+
+  email-bot:
+    build: ./reup-email-bot-master
+    container_name: email-bot
+    environment:
+      P2P_ORACLE_URL: http://p2p-oracle:3001
+      CONFIRM_SECRET: ${CONFIRM_SECRET}
+      IMAP_HOST: ${IMAP_HOST}
+      IMAP_PORT: ${IMAP_PORT:-993}
+      IMAP_USER: ${IMAP_USER}
+      IMAP_PASSWORD: ${IMAP_PASSWORD}
+      IMAP_MAILBOX: ${IMAP_MAILBOX:-INBOX}
+      POLL_INTERVAL_SEC: ${POLL_INTERVAL_SEC:-60}
+      ALLOWED_SENDERS: ${ALLOWED_SENDERS:-}
+    depends_on:
+      - p2p-oracle
+    restart: unless-stopped
+
+volumes:
+  rail-router-data:
+  p2p-oracle-data:
+  btcpay-adapter-data:
+  lightning-adapter-data:

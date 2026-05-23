@@ -1,0 +1,22 @@
+# Optional sidecar: runs on same Docker network as backend so it can reach reup-backend by name.
+# Start backend first (creates backend_reup-network), then run: docker compose up -d
+
+services:
+  email-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: reup-email-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override BACKEND_URL so the bot reaches the backend by container name on the shared network
+      - BACKEND_URL=http://reup-backend:3000
+    networks:
+      - reup-network
+
+networks:
+  reup-network:
+    name: backend_reup-network
+    external: true
