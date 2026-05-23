@@ -2,6 +2,10 @@
 
 A self-hostable payment operating system that installs in one command, owns every rail, and answers to nobody.
 
+> **Proof:** One merchant. $1,000,000+ processed.  
+> Zero processor shutdowns. Zero bans. Zero "account review" emails.  
+> [See the case study →](https://reuppro.com)
+
 Handles Bitcoin, Lightning, Cash App, Venmo, and Zelle from a single kernel on your infrastructure. Your keys. Your rails. Your settlement. No API keys that can be revoked. No accounts that can be suspended. No processors that can shut you down.
 
 **Repository:** [github.com/MEF-works/payment-kernel](https://github.com/MEF-works/payment-kernel)
@@ -180,7 +184,7 @@ payment-kernel/
 
 ## License
 
-Proprietary — MEF Works. All rights reserved unless otherwise stated in `LICENSE`.
+MIT License — Copyright (c) 2026 Sovereign Stack Inc. See [LICENSE](LICENSE).
 
 ---
 
