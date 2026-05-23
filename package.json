@@ -10,6 +10,7 @@
     "p2p:build": "npm run build --prefix adapters/p2p-oracle",
     "btcpay:build": "npm run build --prefix adapters/btcpay",
     "lightning:build": "npm run build --prefix adapters/lightning",
+    "kernel-api:build": "npm run build --prefix kernel-api",
     "installer:build": "npm run build --prefix create-sovereign-kernel",
     "installer:dev": "npm run dev --prefix create-sovereign-kernel",
     "p2p:start": "npm run start --prefix adapters/p2p-oracle"

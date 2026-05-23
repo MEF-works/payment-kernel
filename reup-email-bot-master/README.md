@@ -1,82 +1,100 @@
 # reup-email-bot
 
-**Optional, replaceable sidecar service.** A deterministic email parser that confirms non-custodial P2P payments by calling the backend webhook API. It is **not** core payment logic and the backend does **not** depend on it to start or function. Checkout works in a pending state without this service; merchants can confirm payments manually via the dashboard.
+**Optional, replaceable sidecar service.** A deterministic email parser that confirms non-custodial P2P payments by notifying the **Sovereign Payment Kernel** p2p-oracle adapter. The kernel does **not** depend on this service to start; P2P payments remain `pending` until confirmed by email or manual processes.
+
+When used with [payment-kernel](https://github.com/MEF-works/payment-kernel), the bot calls `POST /confirm` on **p2p-oracle** instead of a legacy backend.
 
 ---
 
 ## What it is
 
-- **Optional** — Backend and frontend work without it.
-- **Replaceable** — Use your own parser, provider, or manual confirmation.
-- **Sidecar service** — Runs in its own process and its own Docker container; never inside the backend.
-- **Deterministic email parser** — Regex-based extraction of amount and order reference from payment emails (CashApp, Venmo, PayPal, etc.).
-- **Non-custodial payment confirmation helper** — Calls the backend webhook when it detects a matching email; backend resolves `merchantId` from `orderId`.
+- **Optional** — Other rails (Bitcoin, Lightning) work without it  
+- **Replaceable** — Any service can call p2p-oracle `/confirm` with the same payload  
+- **Sidecar** — Separate Docker container (`email-bot` in kernel compose)  
+- **Deterministic parser** — Regex extraction from Cash App, Venmo, PayPal emails (`parser.js`)  
+- **Non-custodial** — Confirms by matching amount + order reference from email text  
 
 ---
 
 ## Requirements
 
-- Node.js 18+
-- IMAP inbox that receives payment emails (e.g. Gmail with App Password)
-- Backend running; same `WEBHOOK_SECRET` as configured here
+- Node.js 18+  
+- IMAP inbox receiving payment notification emails  
+- p2p-oracle running with matching `CONFIRM_SECRET`  
 
 ---
 
-## Setup
+## Setup (Sovereign Kernel)
 
-1. Copy `.env.example` to `.env` and set:
-   - `BACKEND_URL` — base URL of the backend API
-   - `WEBHOOK_SECRET` — must match backend `WEBHOOK_SECRET`
-   - IMAP credentials and mailbox
+Used automatically when you run `docker compose` from payment-kernel. Configure in `.env`:
 
-2. Run standalone (not inside backend):
+```bash
+P2P_ORACLE_URL=http://p2p-oracle:3001
+CONFIRM_SECRET=your-shared-secret
+IMAP_HOST=imap.gmail.com
+IMAP_USER=payments@yourstore.com
+IMAP_PASSWORD=your-app-password
+IMAP_MAILBOX=INBOX
+ALLOWED_SENDERS=cash.app@square.com,payments@venmo.com  # optional
+```
 
-   ```bash
-   npm install
-   npm start
-   ```
+See [P2P adapter docs](../docs/adapters/p2p.md).
 
-3. Or run in its own Docker container:
+---
 
-   ```bash
-   docker build -t reup-email-bot .
-   docker run --env-file .env reup-email-bot
-   ```
+## Standalone run
 
-4. **Same network as backend (recommended on a VM):** If the backend is running with Docker and uses the `backend_reup-network` network, you can run the email bot on that network so it reaches the backend by name:
-
-   ```bash
-   cd reup-email-bot
-   cp .env.example .env   # set WEBHOOK_SECRET (same as backend), IMAP_*, etc.
-   docker compose up -d
-   ```
-
-   `docker-compose.yml` sets `BACKEND_URL=http://reup-backend:3000` so the bot calls the backend container. Start the backend first so `backend_reup-network` exists.
+```bash
+npm install
+cp .env.example .env
+npm start
+```
 
 ---
 
 ## What it calls
 
-**P2P order confirmation:** `POST {BACKEND_URL}/api/webhooks/payment-status`
+**Sovereign Kernel:** `POST {P2P_ORACLE_URL}/confirm`
 
-- Body: `orderId`, `txId`, `status: 'verified'`, `amount`, `currency`, `timestamp`, `paymentMethod`, `senderHandle`. Backend accepts payloads without `merchantId` and resolves it from the order.
-- Header: `x-webhook-signature: sha256=<HMAC-SHA256(body, WEBHOOK_SECRET)>`.
+```json
+{
+  "reference": "ORDER-1234",
+  "amount": 49.00,
+  "platform": "cashapp"
+}
+```
+
+Header: `Authorization: Bearer {CONFIRM_SECRET}`
+
+The p2p-oracle maps `reference` → kernel payment ID and notifies rail-router.
 
 ---
 
 ## Parsing
 
-Deterministic regex-based parsing for common provider formats (e.g. “You received $X.XX”, “Note: Order-{id}”). See `parser.js`. Extend or replace the parser as needed; no backend changes required.
+Emails must include:
+
+- Amount (e.g. `$49.00`)  
+- Order reference: `Order-{reference}` (e.g. `Order-ORDER-1234` if API reference is `ORDER-1234`)  
+
+See `parser.js` to extend provider patterns.
 
 ---
 
 ## Idempotency
 
-Uses email message UID / Message-ID as `txId` where possible; backend deduplicates. Tracks processed UIDs in memory per run.
+Processed message UIDs tracked in memory per run. Duplicate confirmations return success without re-firing the router.
 
 ---
 
 ## Limitations
 
-- Only parses formats implemented in `parser.js`. Add patterns for other providers as needed.
-- No retries built in; use process-level restart (e.g. Docker restart policy) if desired.
+- Only formats in `parser.js`  
+- In-memory UID cache (resets on restart; backend deduplication recommended at merchant layer)  
+- Poll interval default 60s (`POLL_INTERVAL_SEC`)  
+
+---
+
+## Documentation
+
+Full kernel documentation: [docs/README.md](../docs/README.md)
